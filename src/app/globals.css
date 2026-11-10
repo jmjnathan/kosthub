@@ -1,0 +1,681 @@
+/* ==========================================================================
+   Brand theme: Marian Blue (#2B4593) + Inter di atas PrimeReact Lara Light
+   Tema Lara memakai warna hex literal di banyak selector, jadi selain
+   override CSS variable, komponen inti juga di-override eksplisit di bawah.
+   Acuan visual: ai-workspace/designs/*.png
+   ========================================================================== */
+
+:root {
+  /* Palet Marian Blue */
+  --marian-50: #eef1f9;
+  --marian-100: #d5dcf0;
+  --marian-200: #abb9e1;
+  --marian-300: #8196d2;
+  --marian-400: #5773c3;
+  --marian-500: #2b4593; /* brand */
+  --marian-600: #253b7d;
+  --marian-700: #1f3168;
+  --marian-800: #182752;
+  --marian-900: #121d3d;
+
+  /* Variabel PrimeReact / PrimeFlex (bg-primary, text-primary, dll ikut berubah) */
+  --primary-color: var(--marian-500);
+  --primary-color-text: #ffffff;
+  --primary-50: var(--marian-50);
+  --primary-100: var(--marian-100);
+  --primary-200: var(--marian-200);
+  --primary-300: var(--marian-300);
+  --primary-400: var(--marian-400);
+  --primary-500: var(--marian-500);
+  --primary-600: var(--marian-600);
+  --primary-700: var(--marian-700);
+  --primary-800: var(--marian-800);
+  --primary-900: var(--marian-900);
+  --highlight-bg: var(--marian-50);
+  --highlight-text-color: var(--marian-700);
+  --focus-ring: 0 0 0 0.2rem rgba(43, 69, 147, 0.25);
+
+  --font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --surface-ground: #f4f6fa;
+  --surface-border: #e5e7eb;
+
+  /* Layout */
+  --sidebar-width: 256px;
+  --sidebar-width-collapsed: 76px;
+  --topbar-height: 64px;
+  --radius-card: 12px;
+}
+
+html {
+  font-size: 14px; /* basis rem PrimeReact */
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-family);
+  background: var(--surface-ground);
+  color: var(--text-color);
+  -webkit-font-smoothing: antialiased;
+}
+
+.p-component,
+.p-inputtext,
+.p-link {
+  font-family: var(--font-family);
+}
+
+a {
+  color: var(--primary-color);
+}
+
+/* ==========================================================================
+   Override komponen PrimeReact → Marian Blue
+   ========================================================================== */
+
+/* ---------- Button ---------- */
+.p-button {
+  background: var(--primary-500);
+  border-color: var(--primary-500);
+  border-radius: 8px;
+  font-weight: 500;
+}
+.p-button:not(:disabled):hover {
+  background: var(--primary-600);
+  border-color: var(--primary-600);
+}
+.p-button:not(:disabled):active {
+  background: var(--primary-700);
+  border-color: var(--primary-700);
+}
+.p-button:focus {
+  box-shadow: var(--focus-ring);
+}
+.p-button.p-button-rounded {
+  border-radius: 2rem;
+}
+.p-button.p-button-outlined,
+.p-button.p-button-text,
+.p-button.p-button-link {
+  color: var(--primary-500);
+  background: transparent;
+}
+.p-button.p-button-outlined {
+  border-color: var(--primary-500);
+}
+.p-button.p-button-text,
+.p-button.p-button-link {
+  border-color: transparent;
+}
+.p-button.p-button-outlined:not(:disabled):hover,
+.p-button.p-button-text:not(:disabled):hover {
+  background: rgba(43, 69, 147, 0.06);
+  color: var(--primary-600);
+}
+/* Outlined abu-abu (mis. "Export Excel", "Logout") */
+.p-button.p-button-secondary.p-button-outlined {
+  color: #374151;
+  border-color: #d1d5db;
+  background: #fff;
+}
+.p-button.p-button-secondary.p-button-outlined:not(:disabled):hover {
+  background: #f9fafb;
+  color: #111827;
+}
+/* Link Next.js yang diberi class p-button */
+a.p-button {
+  display: inline-flex;
+  align-items: center;
+  color: var(--primary-color-text);
+}
+a.p-button.p-button-outlined {
+  color: var(--primary-500);
+}
+
+/* Tombol ikon lembut untuk kolom Aksi tabel */
+.p-button.btn-soft {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border-radius: 6px;
+  border: 0;
+}
+.p-button.btn-soft--info {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.p-button.btn-soft--info:not(:disabled):hover {
+  background: #bfdbfe;
+  color: #1e40af;
+}
+.p-button.btn-soft--danger {
+  background: #fee2e2;
+  color: #dc2626;
+}
+.p-button.btn-soft--danger:not(:disabled):hover {
+  background: #fecaca;
+  color: #b91c1c;
+}
+
+/* ---------- Form input ---------- */
+.p-inputtext:enabled:hover,
+.p-dropdown:not(.p-disabled):hover,
+.p-multiselect:not(.p-disabled):hover,
+.p-calendar:not(.p-disabled):hover .p-inputtext {
+  border-color: var(--primary-400);
+}
+.p-inputtext:enabled:focus,
+.p-dropdown:not(.p-disabled).p-focus,
+.p-multiselect:not(.p-disabled).p-focus,
+.p-inputnumber.p-inputwrapper-focus .p-inputtext {
+  border-color: var(--primary-500);
+  box-shadow: var(--focus-ring);
+}
+
+/* Checkbox, radio, switch (selector lama & baru PrimeReact 10) */
+.p-checkbox.p-highlight .p-checkbox-box,
+.p-checkbox .p-checkbox-box.p-highlight,
+.p-radiobutton.p-highlight .p-radiobutton-box,
+.p-radiobutton .p-radiobutton-box.p-highlight {
+  background: var(--primary-500);
+  border-color: var(--primary-500);
+}
+.p-inputswitch.p-highlight .p-inputswitch-slider {
+  background: var(--primary-500);
+}
+
+/* ---------- Item terpilih (dropdown, tabel, kalender, paginator) ---------- */
+.p-dropdown-panel .p-dropdown-items .p-dropdown-item.p-highlight,
+.p-multiselect-panel .p-multiselect-items .p-multiselect-item.p-highlight,
+.p-listbox .p-listbox-list .p-listbox-item.p-highlight,
+.p-datatable .p-datatable-tbody > tr.p-highlight,
+.p-datepicker table td > span.p-highlight,
+.p-paginator .p-paginator-pages .p-paginator-page.p-highlight {
+  background: var(--highlight-bg);
+  color: var(--highlight-text-color);
+}
+.p-datatable .p-sortable-column.p-highlight,
+.p-datatable .p-sortable-column.p-highlight .p-sortable-column-icon {
+  color: var(--primary-500);
+}
+
+/* ---------- Navigasi & indikator ---------- */
+.p-tabview .p-tabview-nav li.p-highlight .p-tabview-nav-link {
+  color: var(--primary-500);
+  border-color: var(--primary-500);
+}
+.p-steps .p-steps-item.p-highlight .p-steps-number {
+  background: var(--highlight-bg);
+  color: var(--primary-500);
+}
+.p-progressbar .p-progressbar-value,
+.p-badge {
+  background: var(--primary-500);
+}
+.p-galleria .p-galleria-indicators .p-galleria-indicator.p-highlight button {
+  background: var(--primary-500);
+}
+
+/* ---------- Tag: gaya "soft pill" seperti desain ---------- */
+.p-tag {
+  background: var(--marian-50);
+  color: var(--marian-700);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.2rem 0.65rem;
+  white-space: nowrap;
+}
+.p-tag.p-tag-success {
+  background: #dcfce7;
+  color: #15803d;
+}
+.p-tag.p-tag-info {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.p-tag.p-tag-warning {
+  background: #fef3c7;
+  color: #a16207;
+}
+.p-tag.p-tag-danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.p-tag.p-tag-secondary {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+/* ==========================================================================
+   App shell (Admin, Portal, Guest)
+   ========================================================================== */
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--surface-ground);
+}
+
+/* ---------- Sidebar ---------- */
+.app-sidebar,
+.app-drawer.p-sidebar {
+  background: linear-gradient(180deg, var(--marian-500) 0%, #22397f 100%);
+  color: #fff;
+}
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  transition: width 0.2s ease;
+}
+.app-shell.is-collapsed .app-sidebar {
+  width: var(--sidebar-width-collapsed);
+}
+.app-drawer.p-sidebar .p-sidebar-header {
+  display: none;
+}
+.app-drawer.p-sidebar .p-sidebar-content {
+  padding: 0;
+}
+
+.sidebar-section {
+  padding: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.sidebar-section--nav {
+  border-bottom: 0;
+  padding: 1rem 0.75rem;
+}
+.sidebar-muted {
+  color: rgba(255, 255, 255, 0.7);
+}
+.brand {
+  color: #fff;
+}
+.app-topbar .brand {
+  color: var(--primary-color);
+}
+
+.sidebar-user {
+  color: #fff;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.sidebar-btn-light.p-button {
+  background: #fff;
+  border-color: #fff;
+  color: var(--primary-color);
+}
+.sidebar-btn-light.p-button:not(:disabled):hover {
+  background: var(--marian-50);
+  border-color: var(--marian-50);
+  color: var(--primary-color);
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.nav-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.nav-link.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-weight: 600;
+}
+.nav-link > i:first-child {
+  width: 1.25rem;
+  font-size: 1.1rem;
+  text-align: center;
+}
+.nav-link .nav-chevron {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+.nav-children {
+  padding-left: 2.1rem;
+}
+.nav-link--child {
+  padding-block: 0.55rem;
+  font-size: 0.95rem;
+}
+
+/* Sidebar diciutkan: hanya ikon */
+.is-collapsed .app-sidebar .brand-name,
+.is-collapsed .app-sidebar .nav-label,
+.is-collapsed .app-sidebar .nav-chevron,
+.is-collapsed .app-sidebar .nav-children,
+.is-collapsed .app-sidebar .user-meta {
+  display: none;
+}
+.is-collapsed .app-sidebar .sidebar-section:first-child {
+  flex-direction: column;
+}
+.is-collapsed .app-sidebar .nav-link,
+.is-collapsed .app-sidebar .sidebar-user {
+  justify-content: center;
+}
+
+/* ---------- Area utama ---------- */
+.app-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--topbar-height);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 1.5rem;
+  background: #fff;
+  border-bottom: 1px solid var(--surface-border);
+}
+.topbar-search {
+  width: 16rem;
+  border-radius: 8px;
+}
+.app-breadcrumb {
+  padding: 0.9rem 1.5rem;
+  border-bottom: 1px solid var(--surface-border);
+  font-size: 0.95rem;
+}
+.app-content {
+  flex: 1;
+  padding: 1.5rem;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-color);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: #f3f4f6;
+}
+.icon-btn--light {
+  color: #fff;
+}
+.icon-btn--light:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.notif-dot {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.6rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* ---------- Bottom navigation (Portal, mobile) ---------- */
+.bottom-nav {
+  display: none;
+}
+
+/* ---------- Responsif ---------- */
+@media (max-width: 991px) {
+  .app-sidebar {
+    display: none;
+  }
+  .app-topbar {
+    padding: 0 1rem;
+  }
+  .app-breadcrumb {
+    padding: 0.75rem 1rem;
+  }
+  .app-content {
+    padding: 1rem;
+  }
+
+  /* Guest mobile: header brand + Masuk, tanpa breadcrumb */
+  .app-shell--guest .app-breadcrumb {
+    display: none;
+  }
+
+  /* Portal mobile: tanpa topbar/breadcrumb (sapaan ada di halaman), pakai bottom nav */
+  .app-shell--portal .app-topbar,
+  .app-shell--portal .app-breadcrumb {
+    display: none;
+  }
+  .app-shell--portal .app-content {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  .bottom-nav {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #fff;
+    border-top: 1px solid var(--surface-border);
+  }
+  .bottom-nav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.55rem 0 0.6rem;
+    border-top: 2px solid transparent;
+    color: #6b7280;
+    font-size: 0.8rem;
+    text-decoration: none;
+  }
+  .bottom-nav a.is-active {
+    color: var(--primary-color);
+    border-top-color: var(--primary-color);
+    font-weight: 600;
+  }
+}
+
+/* ==========================================================================
+   Kartu & konten
+   ========================================================================== */
+
+.app-card {
+  background: #fff;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.app-card--highlight {
+  border: 2px solid var(--primary-color);
+}
+.app-card--table {
+  overflow: hidden;
+}
+.app-card--table .p-datatable .p-datatable-header {
+  background: transparent;
+  border: 0;
+  padding: 1.25rem 1.25rem 1rem;
+}
+.app-card--table .p-datatable-header .text-lg {
+  font-size: 1.4rem !important;
+  font-weight: 700 !important;
+}
+.app-card--table .p-datatable .p-datatable-thead > tr > th {
+  background: #f8f9fb;
+  color: #111827;
+  font-weight: 600;
+}
+.app-card--table .p-paginator {
+  border: 0;
+  border-top: 1px solid var(--surface-border);
+}
+
+.stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 8px;
+  font-size: 1.25rem;
+}
+.tone-primary {
+  background: var(--marian-50);
+  color: var(--marian-500);
+}
+.tone-success {
+  background: #dcfce7;
+  color: #16a34a;
+}
+.tone-info {
+  background: #dbeafe;
+  color: #2563eb;
+}
+.tone-warning {
+  background: #fef3c7;
+  color: #d97706;
+}
+.tone-danger {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.panel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.panel-list > li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-top: 1px solid var(--surface-border);
+}
+.panel-list a {
+  color: inherit;
+}
+
+.section-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 0.5rem 0 0.75rem;
+}
+
+/* Pengumuman (kartu oranye di Portal) */
+.announcement {
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  background: #fbbf6a;
+  color: #1f2937;
+  line-height: 1.5;
+}
+
+/* Foto kamar */
+.room-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 4rem;
+  height: 2.9rem;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.room-thumb--empty {
+  background: #eef0f4;
+  color: #9ca3af;
+}
+.room-card__img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  font-size: 2rem;
+}
+.room-card__badge {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 1rem;
+  background: #16a34a;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.facility-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  color: #4b5563;
+  font-size: 0.9rem;
+}
+.facility-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Chip filter katalog (scroll horizontal di mobile) */
+.filter-row {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: none;
+}
+.filter-row::-webkit-scrollbar {
+  display: none;
+}
+.filter-chip.p-dropdown {
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.filter-chip.p-dropdown .p-dropdown-label {
+  padding: 0.5rem 0.75rem;
+}
+
+/* Halaman login / daftar */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: linear-gradient(180deg, var(--marian-50) 0%, var(--surface-ground) 60%);
+}

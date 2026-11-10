@@ -1,0 +1,806 @@
+// =============================================================================
+//  Sistem Administrasi Kos — Prisma Schema (PostgreSQL)
+//  Konvensi:
+//    - Semua nominal uang disimpan sebagai Int dalam Rupiah (tanpa desimal).
+//    - Nama tabel snake_case via @@map, nama model PascalCase.
+//    - *StorageKey = public_id Cloudinary / path Supabase, dipakai saat hapus file.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // koneksi pooled (pgBouncer) untuk runtime Vercel
+  directUrl = env("DIRECT_URL") // koneksi langsung untuk migrate
+}
+
+// -----------------------------------------------------------------------------
+//  ENUMS
+// -----------------------------------------------------------------------------
+
+enum Role {
+  ADMIN
+  TENANT
+  GUEST
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum OccupantGender {
+  MALE // kos putra
+  FEMALE // kos putri
+  MIXED // campur
+}
+
+enum RoomStatus {
+  AVAILABLE // kosong
+  OCCUPIED // terisi
+  MAINTENANCE // perbaikan
+  RESERVED // sudah dipesan, menunggu masuk
+}
+
+enum LeaseStatus {
+  PENDING // kontrak dibuat, belum aktif
+  ACTIVE
+  ENDED // selesai normal
+  TERMINATED // diputus sebelum waktunya
+}
+
+enum DepositStatus {
+  UNPAID
+  HELD // dipegang pengelola
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FORFEITED // hangus
+}
+
+enum LateFeeType {
+  FIXED // sekali denda, nominal tetap
+  PER_DAY // nominal x hari terlambat (setelah masa tenggang)
+  PERCENTAGE // persen dari total tagihan
+}
+
+enum InvoiceStatus {
+  DRAFT
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum InvoiceItemType {
+  RENT
+  DEPOSIT
+  LATE_FEE
+  UTILITY // listrik/air tambahan per penghuni
+  SERVICE // laundry, parkir, dll
+  DISCOUNT
+  OTHER
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER // upload bukti transfer manual
+  CASH
+  PAYMENT_GATEWAY
+}
+
+enum PaymentGateway {
+  MIDTRANS
+  XENDIT
+}
+
+enum PaymentStatus {
+  PENDING // menunggu pembayaran di gateway
+  AWAITING_VERIFICATION // bukti transfer diupload, menunggu admin
+  VERIFIED
+  REJECTED
+  EXPIRED
+  FAILED
+  REFUNDED
+}
+
+enum ComplaintStatus {
+  SUBMITTED // Terkirim
+  IN_PROGRESS // Diproses
+  RESOLVED // Selesai
+}
+
+enum ComplaintPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ReservationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  EXPIRED
+  CONVERTED // sudah jadi kontrak (Lease)
+}
+
+enum SurveyStatus {
+  REQUESTED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ReminderType {
+  DAYS_30_BEFORE_END
+  DAYS_14_BEFORE_END
+  DAYS_7_BEFORE_END
+  DAYS_1_BEFORE_END
+  CONTRACT_ENDED
+  GRACE_PERIOD_ENDING // masa tenggang pembayaran hampir habis
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  WHATSAPP
+}
+
+// -----------------------------------------------------------------------------
+//  USER & AUTH (kompatibel dengan @auth/prisma-adapter)
+// -----------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  username      String?   @unique // huruf kecil; dipakai untuk login. Null untuk akun OAuth
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String? // null jika hanya login via OAuth
+  phone         String?
+  role          Role      @default(GUEST)
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts           Account[]
+  sessions           Session[]
+  tenantProfile      TenantProfile?
+  leases             Lease[]
+  invoices           Invoice[]
+  payments           Payment[]           @relation("PaymentPayer")
+  verifiedPayments   Payment[]           @relation("PaymentVerifier")
+  complaints         Complaint[]         @relation("ComplaintReporter")
+  assignedComplaints Complaint[]         @relation("ComplaintAssignee")
+  complaintUpdates   ComplaintUpdate[]
+  announcements      Announcement[]
+  expenses           Expense[]
+  reservations       Reservation[]
+  surveyAppointments SurveyAppointment[]
+  termsAcceptances   TermsAcceptance[]
+  notifications      Notification[]
+  activityLogs       ActivityLog[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+  @@map("verification_tokens")
+}
+
+// Data identitas penghuni (1-1 dengan User ber-role TENANT)
+model TenantProfile {
+  id                       String    @id @default(cuid())
+  userId                   String    @unique
+  nik                      String?   @unique @db.VarChar(16)
+  ktpPhotoUrl              String?
+  ktpPhotoStorageKey       String?
+  gender                   Gender?
+  birthPlace               String?
+  birthDate                DateTime? @db.Date
+  occupation               String?
+  institution              String? // kampus / kantor
+  originAddress            String?
+  emergencyContactName     String?
+  emergencyContactPhone    String?
+  emergencyContactRelation String?
+  vehiclePlate             String?
+  notes                    String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_profiles")
+}
+
+// -----------------------------------------------------------------------------
+//  KAMAR & MASTER DATA KAMAR
+// -----------------------------------------------------------------------------
+
+model RoomType {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  basePrice   Int // harga sewa bulanan default
+  sizeSqm     Float?
+  capacity    Int      @default(1)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rooms      Room[]
+  facilities Facility[] // fasilitas standar untuk tipe ini
+
+  @@map("room_types")
+}
+
+model Facility {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  icon      String? // mis. "pi pi-wifi"
+  isShared  Boolean  @default(false) // fasilitas bersama (dapur, parkir) vs dalam kamar
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  roomTypes RoomType[]
+  rooms     Room[] // fasilitas tambahan spesifik kamar
+
+  @@map("facilities")
+}
+
+model Room {
+  id             String         @id @default(cuid())
+  code           String         @unique // mis. "A-101"
+  name           String?
+  floor          Int            @default(1)
+  roomTypeId     String
+  status         RoomStatus     @default(AVAILABLE)
+  priceOverride  Int? // null = pakai RoomType.basePrice
+  occupantGender OccupantGender @default(MIXED)
+  sizeSqm        Float?
+  description    String?        @db.Text
+  floorPlanUrl   String? // denah
+  isPublished    Boolean        @default(true) // tampil di katalog publik
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime? // soft delete
+
+  roomType           RoomType            @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+  photos             RoomPhoto[]
+  facilities         Facility[]
+  leases             Lease[]
+  complaints         Complaint[]
+  reservations       Reservation[]
+  surveyAppointments SurveyAppointment[]
+
+  @@index([status])
+  @@index([roomTypeId])
+  @@map("rooms")
+}
+
+model RoomPhoto {
+  id         String   @id @default(cuid())
+  roomId     String
+  url        String
+  storageKey String?
+  caption    String?
+  sortOrder  Int      @default(0)
+  isCover    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@map("room_photos")
+}
+
+// -----------------------------------------------------------------------------
+//  KONTRAK (LEASE) & DEPOSIT
+// -----------------------------------------------------------------------------
+
+model Lease {
+  id                String      @id @default(cuid())
+  contractNumber    String      @unique
+  tenantId          String
+  roomId            String
+  reservationId     String?     @unique
+  startDate         DateTime    @db.Date // tanggal masuk
+  endDate           DateTime    @db.Date
+  durationMonths    Int
+  monthlyRent       Int // dikunci saat kontrak dibuat
+  billingDay        Int         @default(1) // tanggal jatuh tempo bulanan (1-28)
+  gracePeriodDays   Int         @default(3) // masa tenggang sebelum denda
+  lateFeeType       LateFeeType @default(PER_DAY)
+  lateFeeAmount     Int         @default(0) // nominal (FIXED/PER_DAY) atau persen (PERCENTAGE)
+  lateFeeMax        Int? // batas maksimum denda per invoice
+  status            LeaseStatus @default(PENDING)
+  autoRenew         Boolean     @default(false)
+  signedAt          DateTime?
+  contractFileUrl   String?
+  terminatedAt      DateTime?
+  terminationReason String?
+  notes             String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  tenant      User               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  room        Room               @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  reservation Reservation?       @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  deposit     Deposit?
+  invoices    Invoice[]
+  reminders   ContractReminder[]
+
+  @@index([tenantId])
+  @@index([roomId])
+  @@index([status, endDate]) // query pengingat kontrak berakhir
+  @@map("leases")
+}
+
+model Deposit {
+  id              String        @id @default(cuid())
+  leaseId         String        @unique
+  amount          Int
+  status          DepositStatus @default(UNPAID)
+  receivedAt      DateTime?
+  deductionAmount Int           @default(0) // potongan kerusakan, dll
+  deductionNote   String?
+  refundedAmount  Int           @default(0)
+  settledAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  lease Lease @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+
+  @@map("deposits")
+}
+
+model ContractReminder {
+  id           String              @id @default(cuid())
+  leaseId      String
+  type         ReminderType
+  channel      NotificationChannel @default(IN_APP)
+  scheduledFor DateTime
+  sentAt       DateTime?
+  createdAt    DateTime            @default(now())
+
+  lease Lease @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+
+  @@unique([leaseId, type, channel]) // cegah pengingat terkirim dobel
+  @@index([scheduledFor, sentAt])
+  @@map("contract_reminders")
+}
+
+// -----------------------------------------------------------------------------
+//  TAGIHAN & PEMBAYARAN
+// -----------------------------------------------------------------------------
+
+model Invoice {
+  id               String        @id @default(cuid())
+  invoiceNumber    String        @unique // mis. INV/2026/11/0001
+  leaseId          String?
+  tenantId         String
+  periodStart      DateTime?     @db.Date
+  periodEnd        DateTime?     @db.Date
+  issueDate        DateTime      @default(now()) @db.Date
+  dueDate          DateTime      @db.Date
+  status           InvoiceStatus @default(UNPAID)
+  subtotal         Int
+  lateFee          Int           @default(0)
+  discount         Int           @default(0)
+  total            Int
+  amountPaid       Int           @default(0)
+  paidAt           DateTime?
+  lateFeeAppliedAt DateTime?
+  isAutoGenerated  Boolean       @default(false) // dibuat oleh cron
+  notes            String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  lease    Lease?        @relation(fields: [leaseId], references: [id], onDelete: SetNull)
+  tenant   User          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  items    InvoiceItem[]
+  payments Payment[]
+
+  @@unique([leaseId, periodStart]) // satu invoice sewa per periode per kontrak
+  @@index([tenantId, status])
+  @@index([status, dueDate])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String          @id @default(cuid())
+  invoiceId   String
+  type        InvoiceItemType
+  description String
+  quantity    Int             @default(1)
+  unitPrice   Int
+  amount      Int // quantity * unitPrice (negatif untuk DISCOUNT)
+  createdAt   DateTime        @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  invoiceId String
+  payerId   String
+  amount    Int
+  method    PaymentMethod
+  status    PaymentStatus @default(PENDING)
+
+  // --- transfer manual ---
+  proofUrl          String?
+  proofStorageKey   String?
+  senderBankName    String?
+  senderAccountName String?
+  transferDate      DateTime?
+
+  // --- payment gateway ---
+  gateway              PaymentGateway?
+  gatewayOrderId       String?         @unique // order_id Midtrans / external_id Xendit
+  gatewayTransactionId String?
+  gatewayPaymentType   String? // qris, bank_transfer, gopay, dll
+  gatewayRedirectUrl   String?
+  gatewayPayload       Json? // payload webhook terakhir
+  expiresAt            DateTime?
+
+  paidAt          DateTime?
+  verifiedById    String?
+  verifiedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  payer      User    @relation("PaymentPayer", fields: [payerId], references: [id], onDelete: Restrict)
+  verifiedBy User?   @relation("PaymentVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+  @@index([status])
+  @@index([paidAt])
+  @@map("payments")
+}
+
+// -----------------------------------------------------------------------------
+//  OPERASIONAL (PENGELUARAN) — dasar laporan laba-rugi
+//  Pendapatan = SUM(Payment.amount WHERE status = VERIFIED)
+//  Beban      = SUM(Expense.amount)
+// -----------------------------------------------------------------------------
+
+model ExpenseCategory {
+  id          String   @id @default(cuid())
+  name        String   @unique // Listrik, Air, Gaji, Perawatan, dll
+  description String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  expenses Expense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id                String   @id @default(cuid())
+  categoryId        String
+  amount            Int
+  expenseDate       DateTime @db.Date
+  description       String
+  vendor            String?
+  receiptUrl        String?
+  receiptStorageKey String?
+  createdById       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  category  ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdBy User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([expenseDate])
+  @@index([categoryId])
+  @@map("expenses")
+}
+
+// -----------------------------------------------------------------------------
+//  KOMPLAIN / TICKETING
+// -----------------------------------------------------------------------------
+
+model ComplaintCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique // AC, Air, Listrik, Internet, Kebersihan, dll
+  icon      String?
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  complaints Complaint[]
+
+  @@map("complaint_categories")
+}
+
+model Complaint {
+  id             String            @id @default(cuid())
+  ticketNumber   String            @unique // mis. TKT-2026-0001
+  reporterId     String
+  roomId         String?
+  categoryId     String
+  title          String
+  description    String            @db.Text
+  status         ComplaintStatus   @default(SUBMITTED)
+  priority       ComplaintPriority @default(MEDIUM)
+  assigneeId     String?
+  resolvedAt     DateTime?
+  resolutionNote String?
+  rating         Int? // kepuasan penghuni 1-5
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  reporter User              @relation("ComplaintReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  assignee User?             @relation("ComplaintAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  room     Room?             @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  category ComplaintCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  photos   ComplaintPhoto[]
+  updates  ComplaintUpdate[]
+
+  @@index([status])
+  @@index([reporterId])
+  @@map("complaints")
+}
+
+model ComplaintPhoto {
+  id          String   @id @default(cuid())
+  complaintId String
+  url         String
+  storageKey  String?
+  createdAt   DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+  @@map("complaint_photos")
+}
+
+// Riwayat perubahan status + komentar (timeline tracking)
+model ComplaintUpdate {
+  id          String           @id @default(cuid())
+  complaintId String
+  authorId    String?
+  fromStatus  ComplaintStatus?
+  toStatus    ComplaintStatus?
+  note        String?
+  createdAt   DateTime         @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([complaintId, createdAt])
+  @@map("complaint_updates")
+}
+
+// -----------------------------------------------------------------------------
+//  INFORMASI: PENGUMUMAN, ATURAN KOS, SYARAT & KETENTUAN
+// -----------------------------------------------------------------------------
+
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  content     String    @db.Text
+  isPinned    Boolean   @default(false)
+  isPublished Boolean   @default(true)
+  publishedAt DateTime  @default(now())
+  expiresAt   DateTime?
+  authorId    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, publishedAt])
+  @@map("announcements")
+}
+
+model HouseRule {
+  id        String   @id @default(cuid())
+  title     String
+  content   String   @db.Text
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("house_rules")
+}
+
+// T&C berversi: persetujuan selalu menunjuk versi yang disetujui saat itu
+model TermsVersion {
+  id          String   @id @default(cuid())
+  version     String   @unique // mis. "2026.1"
+  title       String
+  content     String   @db.Text
+  isActive    Boolean  @default(false)
+  effectiveAt DateTime
+  createdAt   DateTime @default(now())
+
+  acceptances TermsAcceptance[]
+
+  @@map("terms_versions")
+}
+
+model TermsAcceptance {
+  id             String   @id @default(cuid())
+  termsVersionId String
+  userId         String?
+  reservationId  String?  @unique
+  email          String? // untuk guest tanpa akun
+  ipAddress      String?
+  userAgent      String?
+  acceptedAt     DateTime @default(now())
+
+  termsVersion TermsVersion @relation(fields: [termsVersionId], references: [id], onDelete: Restrict)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reservation  Reservation? @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  @@index([termsVersionId])
+  @@map("terms_acceptances")
+}
+
+// -----------------------------------------------------------------------------
+//  GUEST: RESERVASI & JANJI SURVEY
+// -----------------------------------------------------------------------------
+
+model Reservation {
+  id              String            @id @default(cuid())
+  code            String            @unique // mis. RSV-2026-0001
+  roomId          String
+  userId          String? // null jika guest belum punya akun
+  fullName        String
+  email           String
+  phone           String
+  gender          Gender?
+  moveInDate      DateTime          @db.Date
+  durationMonths  Int
+  notes           String?
+  status          ReservationStatus @default(PENDING)
+  bookingFee      Int               @default(0)
+  expiresAt       DateTime? // batas konfirmasi/pembayaran booking fee
+  reviewedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  room            Room             @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  termsAcceptance TermsAcceptance?
+  lease           Lease?
+
+  @@index([status])
+  @@index([roomId])
+  @@map("reservations")
+}
+
+model SurveyAppointment {
+  id          String       @id @default(cuid())
+  roomId      String?
+  userId      String?
+  fullName    String
+  email       String?
+  phone       String
+  scheduledAt DateTime
+  status      SurveyStatus @default(REQUESTED)
+  notes       String? // catatan dari guest
+  adminNote   String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  room Room? @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([scheduledAt])
+  @@index([status])
+  @@map("survey_appointments")
+}
+
+// -----------------------------------------------------------------------------
+//  SISTEM: NOTIFIKASI, AUDIT LOG, PENGATURAN
+// -----------------------------------------------------------------------------
+
+model Notification {
+  id        String              @id @default(cuid())
+  userId    String
+  type      String // INVOICE_ISSUED, PAYMENT_VERIFIED, CONTRACT_ENDING, dll
+  title     String
+  body      String?
+  link      String?
+  channel   NotificationChannel @default(IN_APP)
+  readAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  actorId     String?
+  action      String // CREATE, UPDATE, DELETE, VERIFY_PAYMENT, LOGIN, dll
+  entityType  String // "Room", "Invoice", ...
+  entityId    String?
+  description String?
+  metadata    Json? // { before: {...}, after: {...} }
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+// Key-value untuk konfigurasi global (rekening bank, default denda, info kos, dll)
+model Setting {
+  key         String   @id
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("settings")
+}
