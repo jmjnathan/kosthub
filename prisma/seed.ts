@@ -184,6 +184,17 @@ async function main() {
     },
   });
 
+  // Rekening tujuan transfer di portal penghuni (contoh; ganti lewat Pengaturan)
+  await prisma.setting.upsert({
+    where: { key: "payment.bankAccounts" },
+    update: {},
+    create: {
+      key: "payment.bankAccounts",
+      description: "Rekening tujuan transfer sewa",
+      value: [{ bankName: "BCA", accountNumber: "1234567890", accountName: "Kos Stella Maris" }],
+    },
+  });
+
   if ((await prisma.announcement.count()) === 0) {
     await prisma.announcement.create({
       data: {

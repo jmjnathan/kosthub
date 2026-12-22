@@ -17,23 +17,21 @@ function initials(name: string) {
     .join("");
 }
 
-/** Blok profil di sidebar: avatar, nama, role, dan menu (dashboard / keluar). */
-export function UserMenu({ user, collapsed = false }: { user: ShellUser | null; collapsed?: boolean }) {
+/** Blok profil di dasar sidebar: avatar, nama, role, dan menu (dashboard / keluar). */
+export function UserMenu({ user }: { user: ShellUser | null }) {
   const menuRef = useRef<Menu>(null);
   const [pending, startTransition] = useTransition();
 
   if (!user) {
     return (
       <div className="sidebar-user flex flex-column gap-2">
-        <Link href="/login" className="p-button p-component p-button-sm sidebar-btn-light justify-content-center no-underline">
-          <i className="pi pi-sign-in mr-2" aria-hidden />
-          <span className="nav-label">Masuk</span>
+        <Link href="/login" className="p-button p-component p-button-sm sidebar-login justify-content-center no-underline">
+          <i className="pi pi-sign-in" aria-hidden />
+          <span className="nav-label ml-2">Masuk</span>
         </Link>
-        {!collapsed && (
-          <Link href="/register" className="text-center text-sm sidebar-muted no-underline">
-            Belum punya akun? Daftar
-          </Link>
-        )}
+        <Link href="/register" className="user-meta text-center text-sm sidebar-muted no-underline">
+          Belum punya akun? Daftar
+        </Link>
       </div>
     );
   }
@@ -62,17 +60,16 @@ export function UserMenu({ user, collapsed = false }: { user: ShellUser | null; 
         <Avatar
           image={user.image ?? undefined}
           label={user.image ? undefined : initials(user.name)}
-          shape="circle"
           size="large"
-          className="flex-shrink-0 bg-white text-primary font-semibold"
+          className="user-avatar flex-shrink-0 bg-primary font-semibold"
         />
         <span className="user-meta flex-1 text-left overflow-hidden">
-          <span className="block font-semibold white-space-nowrap overflow-hidden text-overflow-ellipsis">
+          <span className="user-name block font-semibold white-space-nowrap overflow-hidden text-overflow-ellipsis">
             {user.name}
           </span>
           <span className="block text-sm sidebar-muted">{ROLE_LABEL[user.role]}</span>
         </span>
-        <i className="pi pi-chevron-down user-meta" aria-hidden />
+        <i className="pi pi-chevron-up user-meta" aria-hidden />
       </button>
       <Menu model={items} popup ref={menuRef} />
     </>

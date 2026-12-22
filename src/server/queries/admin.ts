@@ -1,20 +1,17 @@
 import { prisma } from "@/lib/prisma";
+import { todayIso } from "@/lib/utils/date";
+import { getMonthlyFinance } from "@/server/queries/finance";
 
 const OPEN_INVOICE = ["UNPAID", "PARTIALLY_PAID", "OVERDUE"] as const;
 
 /** Angka untuk 4 kartu ringkasan di atas dashboard admin */
 export async function getAdminStats() {
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const month = todayIso().slice(0, 7);
 
   const [totalRooms, occupiedRooms, revenue, unpaidInvoices, openComplaints] = await Promise.all([
     prisma.room.count({ where: { deletedAt: null } }),
     prisma.room.count({ where: { deletedAt: null, status: "OCCUPIED" } }),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { status: "VERIFIED", paidAt: { gte: monthStart, lt: nextMonth } },
-    }),
+    getMonthlyFinance(month, month), // angka yang sama dengan Laporan Laba-Rugi
     prisma.invoice.count({ where: { status: { in: [...OPEN_INVOICE] } } }),
     prisma.complaint.count({ where: { status: { not: "RESOLVED" } } }),
   ]);
@@ -22,7 +19,7 @@ export async function getAdminStats() {
   return {
     totalRooms,
     occupiedRooms,
-    revenueThisMonth: revenue._sum.amount ?? 0,
+    revenueThisMonth: revenue[0].totalIncome,
     unpaidInvoices,
     openComplaints,
   };

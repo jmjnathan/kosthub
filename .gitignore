@@ -39,3 +39,6 @@ Thumbs.db
 
 # database lokal (embedded-postgres)
 /.local-db/
+
+# file upload lokal (driver storage "local", lihat src/lib/storage)
+/uploads

@@ -9,11 +9,10 @@ import { isNavActive } from "@/lib/navigation";
 
 type SidebarNavProps = {
   items: NavItem[];
-  collapsed?: boolean;
   onNavigate?: () => void;
 };
 
-export function SidebarNav({ items, collapsed = false, onNavigate }: SidebarNavProps) {
+export function SidebarNav({ items, onNavigate }: SidebarNavProps) {
   const pathname = usePathname();
   const rootHref = items[0]?.href ?? "/";
 
@@ -26,7 +25,6 @@ export function SidebarNav({ items, collapsed = false, onNavigate }: SidebarNavP
             item={item}
             pathname={pathname}
             rootHref={rootHref}
-            collapsed={collapsed}
             onNavigate={onNavigate}
           />
         ) : (
@@ -34,7 +32,6 @@ export function SidebarNav({ items, collapsed = false, onNavigate }: SidebarNavP
             key={item.href}
             href={item.href!}
             onClick={onNavigate}
-            title={collapsed ? item.label : undefined}
             className={classNames("nav-link", { "is-active": isNavActive(item, pathname, rootHref) })}
           >
             <i className={item.icon} aria-hidden />
@@ -50,13 +47,11 @@ function NavGroup({
   item,
   pathname,
   rootHref,
-  collapsed,
   onNavigate,
 }: {
   item: NavItem;
   pathname: string;
   rootHref: string;
-  collapsed: boolean;
   onNavigate?: () => void;
 }) {
   const active = isNavActive(item, pathname, rootHref);
@@ -69,7 +64,6 @@ function NavGroup({
         className={classNames("nav-link", { "is-active": active && !open })}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        title={collapsed ? item.label : undefined}
       >
         <i className={item.icon} aria-hidden />
         <span className="nav-label">{item.label}</span>

@@ -2,7 +2,10 @@
 
 import { PrimeReactProvider, addLocale, type APIOptions } from "primereact/api";
 import { ConfirmDialog } from "primereact/confirmdialog";
+import { ThemeConfig } from "@/components/layout/ThemeConfig";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { ToastProvider } from "@/components/providers/ToastProvider";
+import type { UiPrefs } from "@/constants/theme";
 
 // Locale Indonesia untuk Calendar, ConfirmDialog, dll
 addLocale("id", {
@@ -28,14 +31,17 @@ const primeConfig: Partial<APIOptions> = {
   locale: "id",
 };
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ prefs, children }: { prefs: UiPrefs; children: React.ReactNode }) {
   // Nanti: bungkus juga dengan <SessionProvider> dari next-auth/react
   return (
     <PrimeReactProvider value={primeConfig}>
-      <ToastProvider>
-        <ConfirmDialog />
-        {children}
-      </ToastProvider>
+      <ThemeProvider initial={prefs}>
+        <ToastProvider>
+          <ConfirmDialog />
+          {children}
+          <ThemeConfig />
+        </ToastProvider>
+      </ThemeProvider>
     </PrimeReactProvider>
   );
 }

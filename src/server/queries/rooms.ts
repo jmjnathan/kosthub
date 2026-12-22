@@ -1,10 +1,18 @@
-import type { OccupantGender, RoomStatus } from "@prisma/client";
+import type { OccupantGender, Prisma, RoomStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ROOM_MANUAL_STATUSES, type RoomFormValues } from "@/lib/validations/room";
+import { getInRoomFacilityOptions } from "@/server/queries/facilities";
 
 /** Harga efektif: override per kamar, atau harga dasar tipe kamar */
 export function roomPrice(room: { priceOverride: number | null; roomType: { basePrice: number } }) {
   return room.priceOverride ?? room.roomType.basePrice;
 }
+
+/** Urutan tampil foto kamar: sampul dulu, lalu sesuai urutan yang diatur admin */
+const PHOTO_ORDER = [
+  { isCover: "desc" },
+  { sortOrder: "asc" },
+] satisfies Prisma.RoomPhotoOrderByWithRelationInput[];
 
 // ----------------------------------------------------------------------------
 //  Admin — tabel Manajemen Kamar
@@ -26,7 +34,7 @@ export async function getAdminRooms(): Promise<AdminRoomRow[]> {
     orderBy: { code: "asc" },
     include: {
       roomType: { select: { name: true, basePrice: true } },
-      photos: { orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }], take: 1, select: { url: true } },
+      photos: { orderBy: PHOTO_ORDER, take: 1, select: { url: true } },
       leases: {
         where: { status: "ACTIVE" },
         take: 1,
@@ -44,6 +52,88 @@ export async function getAdminRooms(): Promise<AdminRoomRow[]> {
     coverUrl: r.photos[0]?.url ?? null,
     tenantName: r.leases[0]?.tenant.name ?? null,
   }));
+}
+
+// ----------------------------------------------------------------------------
+//  Admin — form Tambah / Ubah Kamar
+// ----------------------------------------------------------------------------
+
+export type RoomTypeOption = {
+  id: string;
+  name: string;
+  basePrice: number;
+  sizeSqm: number | null;
+  /** Nama fasilitas standar tipe ini */
+  facilities: string[];
+};
+export type FacilityOption = { id: string; name: string };
+
+/**
+ * Pilihan untuk form kamar: tipe kamar aktif + fasilitas dalam kamar (bukan fasilitas bersama).
+ * `keep` = nilai yang sedang dipakai kamar, tetap ditampilkan walau sudah nonaktif.
+ */
+export async function getRoomFormOptions(keep: { roomTypeId?: string; facilityIds?: string[] } = {}) {
+  const [roomTypes, facilities] = await Promise.all([
+    prisma.roomType.findMany({
+      where: { OR: [{ isActive: true }, ...(keep.roomTypeId ? [{ id: keep.roomTypeId }] : [])] },
+      orderBy: { sortOrder: "asc" },
+      select: {
+        id: true,
+        name: true,
+        basePrice: true,
+        sizeSqm: true,
+        facilities: { orderBy: { sortOrder: "asc" }, select: { name: true } },
+      },
+    }),
+    getInRoomFacilityOptions(keep.facilityIds),
+  ]);
+
+  return {
+    roomTypes: roomTypes.map((t): RoomTypeOption => ({ ...t, facilities: t.facilities.map((f) => f.name) })),
+    facilities: facilities satisfies FacilityOption[],
+  };
+}
+
+export type RoomEditData = {
+  id: string;
+  code: string;
+  /** Diisi jika status Terisi/Dipesan: diatur otomatis, tidak bisa diubah di form */
+  lockedStatus: RoomStatus | null;
+  values: RoomFormValues;
+  /** Foto tersimpan, urut tampil (pertama = sampul) */
+  photos: { id: string; url: string }[];
+};
+
+export async function getRoomForEdit(id: string): Promise<RoomEditData | null> {
+  const room = await prisma.room.findFirst({
+    where: { id, deletedAt: null },
+    include: {
+      facilities: { select: { id: true } },
+      photos: { orderBy: PHOTO_ORDER, select: { id: true, url: true } },
+    },
+  });
+  if (!room) return null;
+
+  const manual = (ROOM_MANUAL_STATUSES as readonly RoomStatus[]).includes(room.status);
+  return {
+    id: room.id,
+    code: room.code,
+    lockedStatus: manual ? null : room.status,
+    values: {
+      code: room.code,
+      name: room.name ?? "",
+      floor: room.floor,
+      roomTypeId: room.roomTypeId,
+      priceOverride: room.priceOverride,
+      sizeSqm: room.sizeSqm,
+      occupantGender: room.occupantGender,
+      status: manual ? (room.status as RoomFormValues["status"]) : "AVAILABLE",
+      description: room.description ?? "",
+      isPublished: room.isPublished,
+      facilityIds: room.facilities.map((f) => f.id),
+    },
+    photos: room.photos,
+  };
 }
 
 // ----------------------------------------------------------------------------
@@ -69,7 +159,8 @@ export type CatalogRoom = {
   code: string;
   title: string;
   price: number;
-  coverUrl: string | null;
+  /** URL foto, urut tampil (pertama = sampul); bisa digeser di kartu katalog */
+  photos: string[];
   facilities: { name: string; icon: string | null }[];
   occupantGender: OccupantGender;
 };
@@ -95,7 +186,7 @@ export async function getCatalogRooms(filters: CatalogFilters): Promise<CatalogR
     include: {
       roomType: { include: { facilities: { where: { isActive: true }, orderBy: { sortOrder: "asc" } } } },
       facilities: { where: { isActive: true }, orderBy: { sortOrder: "asc" } },
-      photos: { orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }], take: 1 },
+      photos: { orderBy: PHOTO_ORDER, select: { url: true } },
     },
   });
 
@@ -113,7 +204,7 @@ export async function getCatalogRooms(filters: CatalogFilters): Promise<CatalogR
         code: r.code,
         title: `${r.name ?? `Kamar ${r.roomType.name}`} (${r.code})`,
         price: roomPrice(r),
-        coverUrl: r.photos[0]?.url ?? null,
+        photos: r.photos.map((p) => p.url),
         facilities: [...facilities.values()],
         occupantGender: r.occupantGender,
       };
@@ -127,4 +218,38 @@ export async function getRoomTypeOptions() {
     orderBy: { sortOrder: "asc" },
     select: { slug: true, name: true },
   });
+}
+
+// ----------------------------------------------------------------------------
+//  Guest — detail kamar
+// ----------------------------------------------------------------------------
+
+/** Kamar yang ditampilkan ke publik; disembunyikan / dihapus → null (404). Kamar terisi tetap bisa dilihat. */
+export async function getPublicRoom(id: string) {
+  const r = await prisma.room.findFirst({
+    where: { id, deletedAt: null, isPublished: true },
+    include: {
+      roomType: { include: { facilities: { where: { isActive: true }, orderBy: { sortOrder: "asc" } } } },
+      facilities: { where: { isActive: true }, orderBy: { sortOrder: "asc" } },
+      photos: { orderBy: PHOTO_ORDER, select: { url: true } },
+    },
+  });
+  if (!r) return null;
+  const facilities = [...new Map([...r.roomType.facilities, ...r.facilities].map((f) => [f.id, f])).values()];
+  const pick = (shared: boolean) => facilities.filter((f) => f.isShared === shared).map((f) => ({ name: f.name, icon: f.icon }));
+  return {
+    id: r.id,
+    code: r.code,
+    title: `${r.name ?? `Kamar ${r.roomType.name}`} (${r.code})`,
+    typeName: r.roomType.name,
+    price: roomPrice(r),
+    floor: r.floor,
+    sizeSqm: r.sizeSqm ?? r.roomType.sizeSqm,
+    description: r.description ?? r.roomType.description,
+    occupantGender: r.occupantGender,
+    available: r.status === "AVAILABLE",
+    photos: r.photos.map((p) => p.url),
+    facilities: pick(false),
+    sharedFacilities: pick(true),
+  };
 }

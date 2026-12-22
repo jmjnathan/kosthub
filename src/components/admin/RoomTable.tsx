@@ -1,6 +1,6 @@
 "use client";
 
-import { ResourceTable, type ResourceColumn } from "@/components/crud/ResourceTable";
+import { ResourceTable, type ResourceColumn, type ResourceFilter } from "@/components/crud/ResourceTable";
 import { RoomThumb } from "@/components/ui/RoomThumb";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ROOM_STATUS } from "@/constants/status";
@@ -21,11 +21,12 @@ const columns: ResourceColumn<AdminRoomRow>[] = [
     ),
   },
   { field: "typeName", header: "Tipe", sortable: true },
-  { field: "price", header: "Harga Sewa", sortable: true, body: (r) => formatRupiah(r.price) },
+  { field: "price", header: "Harga Sewa", sortable: true, searchable: false, body: (r) => formatRupiah(r.price) },
   {
     field: "status",
     header: "Status",
     sortable: true,
+    searchable: false,
     body: (r) => <StatusBadge kind="room" value={r.status} />,
     exportValue: (r) => ROOM_STATUS[r.status].label,
   },
@@ -36,16 +37,27 @@ const columns: ResourceColumn<AdminRoomRow>[] = [
   },
 ];
 
+const filters: ResourceFilter<AdminRoomRow>[] = [
+  {
+    field: "status",
+    placeholder: "Semua Status",
+    options: Object.entries(ROOM_STATUS).map(([value, meta]) => ({ value, label: meta.label })),
+  },
+  { field: "typeName", placeholder: "Semua Tipe" }, // pilihan diambil otomatis dari data
+];
+
 export function RoomTable({ rooms }: { rooms: AdminRoomRow[] }) {
   return (
     <ResourceTable
       title="Manajemen Kamar"
       rows={rooms}
       columns={columns}
+      filters={filters}
+      searchPlaceholder="Cari no. kamar, tipe, penghuni…"
       itemLabel={(r) => `kamar ${r.code}`}
       createHref="/admin/kamar/baru"
       createLabel="Tambah Kamar"
-      editHref={(r) => `/admin/kamar/${r.id}`}
+      editHref={(r) => `/admin/kamar/${r.id}/edit`}
       deleteAction={deleteRoomAction}
       deleteMessage={(r) => `Hapus kamar ${r.code}? Kamar tidak akan tampil lagi di katalog.`}
       exportFileName="kamar"

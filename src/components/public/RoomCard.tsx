@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { RoomThumb } from "@/components/ui/RoomThumb";
+import { PhotoCarousel } from "@/components/ui/PhotoCarousel";
 import { formatRupiah } from "@/lib/utils/format";
 import type { CatalogRoom } from "@/server/queries/rooms";
 
@@ -8,7 +8,7 @@ export function RoomCard({ room }: { room: CatalogRoom }) {
   return (
     <article className="app-card room-card p-3 h-full flex flex-column">
       <div className="relative mb-3">
-        <RoomThumb src={room.coverUrl} alt={room.title} className="room-card__img" />
+        <PhotoCarousel photos={room.photos} alt={room.title} className="room-card__img" />
         <span className="room-card__badge">Tersedia</span>
       </div>
 
@@ -38,7 +38,7 @@ export function RoomCard({ room }: { room: CatalogRoom }) {
           Detail &amp; Reservasi
         </Link>
         <Link
-          href={`/survey?kamar=${room.id}`}
+          href={`/survey/baru?kamar=${room.id}`}
           className="p-button p-component p-button-sm p-button-rounded p-button-outlined flex-1 justify-content-center no-underline"
         >
           Janji Survey

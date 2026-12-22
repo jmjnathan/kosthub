@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { IconField } from "primereact/iconfield";
 import { InputIcon } from "primereact/inputicon";
 import { InputText } from "primereact/inputtext";
 import { Sidebar } from "primereact/sidebar";
 import { classNames } from "primereact/utils";
+import { useTheme } from "@/components/providers/ThemeProvider";
 import { NAV_BY_AREA, type NavArea } from "@/constants/navigation";
-import { APP_NAME } from "@/constants/app";
+import { APP_NAME, KOS_NAME } from "@/constants/app";
 import { AppBreadcrumb } from "./AppBreadcrumb";
 import { BottomNav } from "./BottomNav";
 import { NotificationBell } from "./NotificationBell";
@@ -23,37 +24,26 @@ type AppShellProps = {
   children: React.ReactNode;
 };
 
-const COLLAPSE_KEY = "sidebar-collapsed";
-
 /**
- * Kerangka halaman untuk ketiga area.
- *  - Laptop (≥ 992px): sidebar Marian Blue + topbar putih + breadcrumb (semua area).
+ * Kerangka halaman untuk ketiga area (desain Freya).
+ *  - Laptop (≥ 992px): sidebar putih tetap + topbar + breadcrumb.
+ *    Sidebar bisa dilepas sematannya (tombol bulat di header) → hanya ikon, melebar saat di-hover.
  *  - Mobile: admin → topbar + drawer; portal → bottom nav; guest → header brand + tombol Masuk.
  */
 export function AppShell({ area, user, notifications = [], children }: AppShellProps) {
   const nav = NAV_BY_AREA[area];
-  const [collapsed, setCollapsed] = useState(false);
+  const { sidebarCollapsed: collapsed, setSidebarCollapsed } = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
-    } catch {}
-  }, []);
-
-  function toggleCollapsed() {
-    setCollapsed((v) => {
-      try {
-        localStorage.setItem(COLLAPSE_KEY, v ? "0" : "1");
-      } catch {}
-      return !v;
-    });
-  }
+  const toggleCollapsed = () => setSidebarCollapsed(!collapsed);
 
   const brand = (
-    <Link href={nav[0].href!} className="brand flex align-items-center gap-2 no-underline">
-      <i className="pi pi-building text-2xl" aria-hidden />
-      <span className="brand-name text-xl font-bold">{APP_NAME}</span>
+    <Link href={nav[0].href!} className="brand no-underline">
+      <i className="pi pi-building brand-logo" aria-hidden />
+      <span className="brand-text">
+        <span className="brand-name">{KOS_NAME}</span>
+        <span className="brand-sub">by {APP_NAME}</span>
+      </span>
     </Link>
   );
 
@@ -61,22 +51,22 @@ export function AppShell({ area, user, notifications = [], children }: AppShellP
     <div className={classNames("app-shell", `app-shell--${area}`, { "is-collapsed": collapsed })}>
       {/* ---------- Sidebar (laptop) ---------- */}
       <aside className="app-sidebar">
-        <div className="sidebar-section flex align-items-center justify-content-between gap-2">
+        <div className="sidebar-header">
           {brand}
           <button
             type="button"
-            className="icon-btn icon-btn--light"
+            className={classNames("sidebar-anchor", { "is-anchored": !collapsed })}
             onClick={toggleCollapsed}
-            aria-label={collapsed ? "Perlebar sidebar" : "Ciutkan sidebar"}
-          >
-            <i className={collapsed ? "pi pi-angle-double-right" : "pi pi-angle-double-left"} aria-hidden />
-          </button>
+            aria-pressed={!collapsed}
+            aria-label={collapsed ? "Sematkan sidebar" : "Lepas sematan sidebar"}
+            title={collapsed ? "Sematkan sidebar" : "Lepas sematan (sidebar jadi ikon saja)"}
+          />
         </div>
-        <div className="sidebar-section">
-          <UserMenu user={user} collapsed={collapsed} />
+        <div className="sidebar-section--nav">
+          <SidebarNav items={nav} />
         </div>
-        <div className="sidebar-section sidebar-section--nav flex-1">
-          <SidebarNav items={nav} collapsed={collapsed} />
+        <div className="sidebar-section--user">
+          <UserMenu user={user} />
         </div>
       </aside>
 
@@ -86,21 +76,27 @@ export function AppShell({ area, user, notifications = [], children }: AppShellP
           {area === "admin" && (
             <button
               type="button"
-              className="icon-btn lg:hidden"
+              className="topbar-menubutton lg:hidden"
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka menu"
             >
-              <i className="pi pi-bars text-xl" aria-hidden />
+              <i className="pi pi-bars" aria-hidden />
             </button>
           )}
           <div className="topbar-brand lg:hidden">{brand}</div>
 
           <div className="flex align-items-center gap-3 ml-auto">
             {area === "admin" && (
-              <IconField iconPosition="left" className="hidden md:block">
+              <IconField iconPosition="left" className="topbar-search hidden md:block">
                 <InputIcon className="pi pi-search" />
-                <InputText className="topbar-search" placeholder="Cari…" aria-label="Cari" />
+                <InputText placeholder="Cari…" aria-label="Cari" />
               </IconField>
+            )}
+            {/* HP: area tamu tidak punya sidebar / bottom nav */}
+            {area === "guest" && user && user.role !== "ADMIN" && (
+              <Link href="/reservasi" className="no-underline font-medium text-color lg:hidden">
+                Reservasi Saya
+              </Link>
             )}
             {user && <NotificationBell notifications={notifications} />}
             {!user && (
@@ -120,12 +116,12 @@ export function AppShell({ area, user, notifications = [], children }: AppShellP
       {area === "portal" && <BottomNav items={nav} />}
       {area === "admin" && (
         <Sidebar visible={drawerOpen} onHide={() => setDrawerOpen(false)} className="app-drawer" showCloseIcon={false}>
-          <div className="sidebar-section">{brand}</div>
-          <div className="sidebar-section">
-            <UserMenu user={user} />
-          </div>
-          <div className="sidebar-section sidebar-section--nav">
+          <div className="sidebar-header">{brand}</div>
+          <div className="sidebar-section--nav">
             <SidebarNav items={nav} onNavigate={() => setDrawerOpen(false)} />
+          </div>
+          <div className="sidebar-section--user">
+            <UserMenu user={user} />
           </div>
         </Sidebar>
       )}

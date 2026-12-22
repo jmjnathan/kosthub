@@ -11,7 +11,14 @@ export type NavArea = "admin" | "portal" | "guest";
 export const ADMIN_NAV: NavItem[] = [
   { label: "Dashboard", icon: "pi pi-chart-bar", href: "/admin" },
   { label: "Manajemen Kamar", icon: "pi pi-home", href: "/admin/kamar" },
-  { label: "Penghuni & Kontrak", icon: "pi pi-users", href: "/admin/penghuni" },
+  {
+    label: "Penghuni & Kontrak",
+    icon: "pi pi-users",
+    children: [
+      { label: "Penghuni", href: "/admin/penghuni" },
+      { label: "Kontrak", href: "/admin/kontrak" },
+    ],
+  },
   {
     label: "Keuangan",
     icon: "pi pi-wallet",

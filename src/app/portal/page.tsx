@@ -27,9 +27,9 @@ export default async function PortalHomePage() {
       {/* Papan pengumuman */}
       {announcements.map((a) => (
         <div key={a.id} className="col-12">
-          <div className="announcement" role="status">
+          <Link href="/portal/pengumuman" className="announcement no-underline">
             <strong>{a.title}:</strong> {a.content}
-          </div>
+          </Link>
         </div>
       ))}
 
@@ -64,7 +64,15 @@ export default async function PortalHomePage() {
                 {formatRupiah(invoice.outstanding > 0 ? invoice.outstanding : invoice.total)}
               </div>
               <span className="block text-600 mb-3">Batas tanggal, {formatDate(invoice.dueDate, { dateStyle: "long" })}</span>
-              {invoice.outstanding > 0 ? (
+              {invoice.outstanding > 0 && invoice.awaitingVerification ? (
+                <Link
+                  href={`/portal/tagihan/${invoice.id}`}
+                  className="p-button p-component p-button-outlined w-full justify-content-center no-underline"
+                >
+                  <i className="pi pi-clock mr-2" aria-hidden />
+                  Pembayaran sedang diperiksa
+                </Link>
+              ) : invoice.outstanding > 0 ? (
                 <Link
                   href={`/portal/tagihan/${invoice.id}`}
                   className="p-button p-component w-full justify-content-center no-underline"
